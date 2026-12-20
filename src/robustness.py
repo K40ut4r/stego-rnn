@@ -100,8 +100,8 @@ def run(cfg, scorer, scorer_name, seed=0):
                 st = sub.label.values == 1
                 keys = [int(k) if pl == "random" else None
                         for k, pl in zip(sub.seed[st], sub.placement[st])]
-                ok = [decode(im, k) is not None
-                      for im, k in zip(np.array(t_imgs, dtype=object)[st], keys)]
+                st_imgs = [im for im, is_st in zip(t_imgs, st) if is_st]
+                ok = [decode(im, k) is not None for im, k in zip(st_imgs, keys)]
                 rows.append({"scorer": scorer_name, "placement": placement, "payload": payload,
                              "transform": name, "auc": m["auc"],
                              "decode_success": float(np.mean(ok)) if ok else float("nan")})

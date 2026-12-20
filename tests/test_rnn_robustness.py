@@ -50,6 +50,22 @@ def test_transforms_keep_shape_and_dtype():
         assert out.shape == img.shape and out.dtype == np.uint8, name
 
 
+def test_robustness_run_decodes(tmp_path):
+    """End to end on a tiny synthetic set: no transform -> every stego decodes."""
+    from src.build_dataset import build
+    from src.robustness import chi_scorer, run
+    cfg = {"out_dir": str(tmp_path / "d"), "seed": 0, "crop": 64,
+           "splits": {"train": 0.4, "val": 0.2, "test": 0.4},
+           "payloads": [1.0], "placements": ["random"]}
+    build(cfg, synthetic=6)
+    res = run({"name": "rb", "splits_csv": str(tmp_path / "d" / "splits.csv"),
+               "results_dir": str(tmp_path / "r"), "payloads": [1.0],
+               "transforms": ["none", "jpeg75"]}, chi_scorer(), "chisquare")
+    r = res.set_index("transform")
+    assert r.loc["none", "decode_success"] == 1.0
+    assert r.loc["jpeg75", "decode_success"] == 0.0
+
+
 def test_lsb_is_fragile():
     img = np.random.default_rng(1).integers(0, 256, (64, 64), dtype=np.uint8)
     st = encode(img, b"hello world", 9)
