@@ -1,0 +1,16 @@
+name: rnn_smoke
+kind: lstm
+placement: random
+shuffle_order: false
+splits_csv: data_smoke/splits.csv
+results_dir: results_smoke
+block: 16
+lr: 1.0e-3
+weight_decay: 1.0e-4
+batch_size: 8
+patience: 2
+seeds: [0]
+model_kw: {hidden: 16, layers: 1, dropout: 0.0}
+curriculum:
+  - {payload: 1.0, epochs: 3}
+  - {payload: 0.1, epochs: 1}

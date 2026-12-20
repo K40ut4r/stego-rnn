@@ -1,0 +1,7 @@
+name: robustness
+splits_csv: data/splits.csv
+results_dir: results
+payloads: [1.0, 0.5, 0.1]
+placements: [random]
+chi_mode: whole
+transforms: [none, gauss_s1, gauss_s3, sp_0.1%, sp_1%, median3, gblur3, resize0.75, jpeg95, jpeg75]

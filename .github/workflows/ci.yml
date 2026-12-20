@@ -1,0 +1,17 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r requirements-ci.txt
+      - run: python -m pytest -q
+      - name: synthetic smoke run (dataset -> chi-square -> LSTM -> robustness)
+        run: |
+          python -m src.build_dataset --config configs/smoke.yaml --synthetic 40
+          python -m src.train_rnn --config configs/rnn_smoke.yaml --test
+          python -m src.robustness --config configs/robustness_smoke.yaml

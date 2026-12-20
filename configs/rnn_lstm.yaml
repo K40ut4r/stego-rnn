@@ -1,0 +1,18 @@
+name: rnn_lstm
+kind: lstm
+placement: random
+shuffle_order: false
+splits_csv: data/splits.csv
+features_cache: data/features.npz
+results_dir: results
+block: 16
+lr: 1.0e-3
+weight_decay: 1.0e-4
+batch_size: 32
+patience: 10
+seeds: [0, 1, 2]
+model_kw: {hidden: 64, layers: 2, dropout: 0.2}
+curriculum:            # same curriculum as the CNN track
+  - {payload: 1.0, epochs: 100}
+  - {payload: 0.5, epochs: 50, lr: 3.0e-4}
+  - {payload: 0.1, epochs: 50, lr: 1.0e-4}
