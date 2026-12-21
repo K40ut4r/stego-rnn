@@ -6,6 +6,9 @@ chi-square attack, block heatmaps), block features, LSTM / GRU detectors with an
 control, the block-order experiment, and the robustness study. The CNN track (residuals,
 classical residual detector, CNN A0-A2, localization) lives in Aya's repository.
 
+**Live demos:** [RNN track](https://appapppy-fzye79rncrk8qugws945nx.streamlit.app) · [CNN track](https://stego-cnn.streamlit.app)  
+**Train on Colab:** [notebooks/train_colab.ipynb](https://colab.research.google.com/github/K40ut4r/stego-rnn/blob/main/notebooks/train_colab.ipynb)
+
 | Research question | Answered here by |
 |---|---|
 | Q1. Detection at 100 / 50 / 10 % payload | `src/cv/chisquare.py`, `src/train_rnn.py` |
@@ -102,7 +105,7 @@ filled in until it has been measured.
 | GRU | | | |
 
 ## Deploying the demo
-Streamlit Community Cloud (free): new app → this repository → `app/streamlit_app.py`.
+Live at https://appapppy-fzye79rncrk8qugws945nx.streamlit.app. Streamlit Community Cloud (free): new app → this repository → `app/streamlit_app.py`.
 To show an RNN score, commit a small checkpoint and set `STEGO_RNN_CKPT` to its path.
 
 ## Credits
