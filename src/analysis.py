@@ -83,9 +83,13 @@ def _collect(runs):
 
 def table(runs, out):
     m = _collect(runs)
-    col = "test_auc" if "test_auc" in m else "auc"
+    # deep models write test_auc (they also log val_auc); baselines write auc on test
+    m["final_auc"] = m["test_auc"] if "test_auc" in m else float("nan")
+    if "auc" in m:
+        m["final_auc"] = m["final_auc"].fillna(m["auc"])
     keys = ["model", "payload"] + (["placement"] if "placement" in m else [])
-    g = m.groupby(keys)[col].agg(["mean", "std", "count"]).reset_index()
+    g = (m.groupby(keys, dropna=False)["final_auc"].agg(["mean", "std", "count"])
+         .reset_index().rename(columns={"mean": "test_auc_mean", "std": "test_auc_std"}))
     g.to_csv(out, index=False)
     print(g.to_string(index=False))
 

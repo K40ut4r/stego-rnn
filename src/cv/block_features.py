@@ -64,7 +64,7 @@ def block_features(img, block=16):
 def extract(splits, out, block=16):
     df = pd.read_csv(splits)
     feats = np.stack([block_features(load_gray(p), block) for p in df.path])
-    np.savez_compressed(out, X=feats, paths=df.path.values.astype(str))
+    np.savez_compressed(out, X=feats, paths=np.asarray(df.path.tolist(), dtype=np.str_))
     return feats
 
 
@@ -77,7 +77,7 @@ def load_features(splits, cache=None, block=16):
             return df, z["X"]
     X = np.stack([block_features(load_gray(p), block) for p in df.path])
     if cache:
-        np.savez_compressed(cache, X=X, paths=df.path.values.astype(str))
+        np.savez_compressed(cache, X=X, paths=np.asarray(df.path.tolist(), dtype=np.str_))
     return df, X
 
 

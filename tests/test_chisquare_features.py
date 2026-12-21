@@ -58,3 +58,19 @@ def test_normalizer_fit_on_train_only():
 def test_image_score_modes():
     assert 0 <= image_score(cover, "whole") <= 1
     assert 0 <= image_score(cover, "block_mean") <= 1
+
+
+def test_feature_cache_roundtrip(tmp_path):
+    """The .npz cache must load with allow_pickle=False and be reused."""
+    from src.build_dataset import build
+    from src.cv.block_features import extract, load_features
+    cfg = {"out_dir": str(tmp_path / "d"), "seed": 0, "crop": 32,
+           "splits": {"train": 0.5, "val": 0.25, "test": 0.25},
+           "payloads": [1.0], "placements": ["random"]}
+    build(cfg, synthetic=4)
+    splits = tmp_path / "d" / "splits.csv"
+    cache = tmp_path / "f.npz"
+    X1 = extract(splits, cache)
+    df, X2 = load_features(splits, cache)
+    assert X2.shape == X1.shape and np.allclose(X1, X2)
+    assert np.load(cache, allow_pickle=False)["paths"].dtype.kind == "U"
