@@ -78,6 +78,7 @@ src/
   robustness.py     noise, salt-and-pepper, median/Gaussian blur, resize, JPEG
   analysis.py       heatmaps, feature distributions, tables, order and robustness summaries
 app/                  demo site: examples, maps, hide, reveal, analyze, live explainer, short report
+  i18n.py             French and English texts of the site
   results.json        the numbers shown on the site (a test compares them with this README)
 models/               checkpoint used by the demo and its facts (card.json)
 ```
@@ -180,7 +181,7 @@ knowing the map recovers most of the loss. Best against best, texture is still a
 -0.044 [-0.069, -0.018].
 
 ## Deploying the demo
-Live at https://appapppy-fzye79rncrk8qugws945nx.streamlit.app. Streamlit Community Cloud (free): new app → this repository → `app/streamlit_app.py`.
+Live at https://appapppy-fzye79rncrk8qugws945nx.streamlit.app (French first, `?lang=en` for English). Streamlit Community Cloud (free): new app → this repository → `app/streamlit_app.py`.
 The score comes from `models/rnn.pt`, a **preliminary** GRU described in `models/card.json`; set
 `STEGO_RNN_CKPT` to try another checkpoint. The three photos in `app/examples/` are CC0 crops from
 scikit-image, not BOSSbase images.
