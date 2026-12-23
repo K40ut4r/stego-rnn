@@ -2,7 +2,7 @@
 
     python -m src.analysis figures --splits data/splits.csv --out results/figures
     python -m src.analysis table   --runs results/*_s* --out results/main_table.csv
-    python -m src.analysis order   --runs results/rnn_lstm_s* results/rnn_lstm_shuffled_s* results/rnn_mlp_s*
+    python -m src.analysis order   --runs results/rnn_lstm_s[0-9]* results/rnn_lstm_shuffled_s* results/rnn_mlp_s*
     python -m src.analysis robust  --csv results/robustness_chisquare_s0/robustness.csv
 
 figures: pair histogram, chi-square heatmaps (sequential vs random, all payloads),
@@ -32,7 +32,7 @@ def figures(splits, out, example=None):
     df = pd.read_csv(splits)
     test = df[df.split == "test"]
     sid = example or sorted(test.source_id.unique())[0]  # chosen before any score is seen
-    rows = df[df.source_id == sid]
+    rows = df[df.source_id.astype(str) == str(sid)]  # --example is text, BOSSbase ids are ints
     cover = load_gray(rows[rows.label == 0].path.iloc[0])
     st = rows[rows.label == 1].sort_values(["placement", "payload"])
     pair_histogram_figure(cover, load_gray(st.path.iloc[-1]), out / f"pair_hist_{sid}.png")

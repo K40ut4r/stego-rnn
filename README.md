@@ -46,7 +46,7 @@ python -m src.robustness --config configs/robustness.yaml
 python -m src.robustness --config configs/robustness.yaml --rnn results/rnn_lstm_s0/model_p100.pt
 python -m src.analysis figures --splits data/splits.csv
 python -m src.analysis table --runs results/*_s* --out results/main_table.csv
-python -m src.analysis order --runs results/rnn_lstm_s* results/rnn_lstm_shuffled_s* results/rnn_mlp_s*
+python -m src.analysis order --runs results/rnn_lstm_s[0-9]* results/rnn_lstm_shuffled_s* results/rnn_mlp_s*
 streamlit run app/streamlit_app.py
 ```
 
