@@ -13,7 +13,11 @@ jobs:
       - name: synthetic smoke run (dataset -> chi-square -> LSTM -> robustness)
         run: |
           python -m src.build_dataset --config configs/smoke.yaml --synthetic 40
+          python -m src.cv.chisquare --config configs/chisquare_smoke.yaml
           python -m src.train_rnn --config configs/rnn_smoke.yaml --test
           python -m src.robustness --config configs/robustness_smoke.yaml
+          python -m src.robustness --config configs/robustness_smoke.yaml --rnn results_smoke/rnn_smoke_s0/model_p100.pt
+          python -m src.analysis figures --splits data_smoke/splits.csv --out results_smoke/figures
+          python -m src.analysis table --runs results_smoke/rnn_smoke_s0 results_smoke/chisquare_smoke_s0 --out results_smoke/main_table.csv
           python -m src.adaptive --splits data_smoke/splits.csv --out-dir data_smoke
           python -m src.duel --config configs/duel_smoke.yaml

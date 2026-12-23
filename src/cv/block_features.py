@@ -9,7 +9,9 @@ giving a sequence of 256 steps with these features per block:
  3 mean_abs_diff   mean |neighbour difference| (horizontal + vertical)
  4 variance        pixel variance
  5 entropy         Shannon entropy of the block histogram (bits)
- 6 chi2_stat       pairs-of-values chi-square statistic / dof
+ 6 chi2_stat       pairs-of-values chi-square statistic / dof; low = equalised = suspicious.
+                   Also 0 when a block has too few repeated values (very noisy or saturated),
+                   a known weakness: fixing it needs new features and retraining
  7 kv_mean_abs     mean |KV residual|
  8 kv_std          std of the KV residual
 
@@ -23,7 +25,7 @@ import pandas as pd
 
 from src.cv.chisquare import chi_square_stat
 from src.filters import KV, residual
-from src.utils import load_gray
+from src.utils import file_sha, load_gray
 
 FEATURES = ["lsb_ones", "lsb_flips_h", "lsb_flips_v", "mean_abs_diff", "variance",
             "entropy", "chi2_stat", "kv_mean_abs", "kv_std"]
@@ -61,10 +63,15 @@ def block_features(img, block=16):
     return out
 
 
+def _cache_key(splits, block):
+    """splits.csv holds every path and embedding seed, so its hash changes with the dataset."""
+    return f"{file_sha(splits)}-{block}"
+
+
 def extract(splits, out, block=16):
     df = pd.read_csv(splits)
     feats = np.stack([block_features(load_gray(p), block) for p in df.path])
-    np.savez_compressed(out, X=feats, paths=np.asarray(df.path.tolist(), dtype=np.str_))
+    np.savez_compressed(out, X=feats, key=_cache_key(splits, block))
     return feats
 
 
@@ -73,12 +80,11 @@ def load_features(splits, cache=None, block=16):
     df = pd.read_csv(splits)
     if cache and Path(cache).exists():
         z = np.load(cache, allow_pickle=False)
-        if list(z["paths"]) == list(df.path.astype(str)):
+        if "key" in z and str(z["key"]) == _cache_key(splits, block):
             return df, z["X"]
-    X = np.stack([block_features(load_gray(p), block) for p in df.path])
     if cache:
-        np.savez_compressed(cache, X=X, paths=np.asarray(df.path.tolist(), dtype=np.str_))
-    return df, X
+        return df, extract(splits, cache, block)
+    return df, np.stack([block_features(load_gray(p), block) for p in df.path])
 
 
 class Normalizer:

@@ -1,0 +1,12 @@
+{
+  "name": "GRU on block features",
+  "file": "rnn.pt",
+  "sha256": "3277d310dea71a5682bd8952c98359b26c4f95b5ebf15e5fedcb3e98492163ea",
+  "status": "preliminary",
+  "run": "QUICK run, seed 0, 2,000 BOSSbase images",
+  "trained_on": "100 % payload, random placement",
+  "chosen_by": "best validation AUC at 100 % payload",
+  "val_auc": 0.9934,
+  "test_auc": 0.9945,
+  "test_accuracy": 0.965
+}

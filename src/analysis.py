@@ -19,7 +19,7 @@ import pandas as pd
 from src.cv.block_features import FEATURES, block_features
 from src.cv.chisquare import cumulative_curve, heatmap_figure, pair_histogram_figure
 from src.metrics import compare_auc
-from src.utils import load_gray
+from src.utils import finished_runs, load_gray
 
 
 def _plt():
@@ -73,14 +73,10 @@ def figures(splits, out, example=None):
 
 def _collect(runs):
     rows = []
-    for r in runs:
-        f = Path(r) / "metrics.csv"
-        if f.exists():
-            m = pd.read_csv(f)
-            m["run"] = Path(r).name
-            rows.append(m)
-    if not rows:
-        raise SystemExit("no metrics.csv found")
+    for r in finished_runs(runs):
+        m = pd.read_csv(r / "metrics.csv")
+        m["run"] = r.name
+        rows.append(m)
     return pd.concat(rows)
 
 
@@ -107,6 +103,9 @@ def order(runs):
 
 def compare(a, b, out=None):
     """AUC of run b minus run a at each payload, on the same test images."""
+    for r in (a, b):
+        if not (Path(r) / "metrics.csv").exists():
+            raise SystemExit(f"{r}: no metrics.csv, the run is unfinished; run it again first")
     rows = []
     for fa in sorted(Path(a).glob("test_scores_p*.csv")):
         A, B = pd.read_csv(fa), pd.read_csv(Path(b) / fa.name)
@@ -123,6 +122,9 @@ def compare(a, b, out=None):
     meta = [Path(r) / "run.json" for r in (a, b)]
     if all(f.exists() for f in meta):  # a QUICK run against a full run is not a fair comparison
         ca, cb = (json.loads(f.read_text(encoding="utf-8"))["config"] for f in meta)
+        budget = [k for k in ("curriculum", "epochs", "patience") if ca.get(k) != cb.get(k)]
+        if budget:
+            raise SystemExit(f"not a fair comparison (QUICK against full?): {', '.join(budget)} differ")
         print("settings that differ:", ", ".join(k for k in sorted({*ca, *cb}) if ca.get(k) != cb.get(k)))
     print(res.round(4).to_string(index=False))
     return res

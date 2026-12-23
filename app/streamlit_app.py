@@ -2,8 +2,9 @@
 
     streamlit run app/streamlit_app.py
 
-Tabs: Hide, Reveal, Analyze (LSB plane, chi-square heatmap, cumulative curve,
-RNN score). Set STEGO_RNN_CKPT to a model_pXXX.pt from src.train_rnn.
+Tabs: Try an example, Hide, Reveal, Analyze (LSB plane, chi-square heatmap, cumulative
+curve, RNN score). The score uses models/rnn.pt (facts in models/card.json). Set
+STEGO_RNN_CKPT to use another model_pXXX.pt from src.train_rnn.
 """
 import io
 import os
@@ -14,10 +15,16 @@ import numpy as np
 import streamlit as st
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from src.cv.chisquare import block_heatmap, chi_square_p, cumulative_curve  # noqa: E402
+from src.demo import (EXAMPLES, PAYLOADS, hide_random, load_card, load_example,  # noqa: E402
+                      model_view, outcome, verdict)
 from src.stego import capacity, decode, encode  # noqa: E402
+
+CKPT = Path(os.environ.get("STEGO_RNN_CKPT") or ROOT / "models" / "rnn.pt")
+CARD = load_card(ROOT / "models" / "card.json")
 
 st.set_page_config(page_title="LSB Stego · RNN", layout="wide")
 
@@ -88,12 +95,44 @@ def plot_heatmap(hm):
     return fig
 
 
+def model_note():
+    c = CARD
+    return (f"{c['name']}. **Preliminary**: {c['run']}, trained on {c['trained_on']}. "
+            f"Test AUC {c['test_auc']:.3f} on BOSSbase at that payload.")
+
+
 st.title("LSB steganography & steganalysis")
 st.markdown('<div class="note">Experimental detector, tested only on LSB replacement in '
             'grayscale 256×256 BOSSbase-style images. The key chooses pixel positions; '
             'it is <b>not</b> encryption.</div>', unsafe_allow_html=True)
 
-hide, reveal, analyze = st.tabs(["Hide", "Reveal", "Analyze"])
+example, hide, reveal, analyze = st.tabs(["Try an example", "Hide", "Reveal", "Analyze"])
+
+with example:
+    st.write("Pick a photo and a message size. The app hides **random data**, as in our "
+             "experiments, then asks the detector about both versions.")
+    c1, c2 = st.columns(2)
+    name = c1.radio("Photo", list(EXAMPLES))
+    size = c2.radio("Share of the pixels used", list(PAYLOADS), horizontal=True)
+    if st.button("Hide and detect", type="primary"):
+        cover = load_example(ROOT / "app" / "examples", name)
+        stego = hide_random(cover, PAYLOADS[size])
+        with st.spinner("Asking the detector…"):
+            results = [(cover, False, "Original"), (stego, True, "With hidden data")]
+            for col, (img, is_stego, title) in zip(st.columns(2), results):
+                col.image(img, caption=title, clamp=True)
+                scorer, ck = load_rnn(str(CKPT))
+                score, thr = float(scorer([img])[0]), ck["threshold"]
+                col.metric("GRU says", verdict(score, thr))
+                col.write(outcome(score, thr, is_stego).capitalize())
+                col.caption(f"Score {score:+.2f}, threshold {thr:+.2f}")
+                col.metric("Chi-square p (near 1 = suspicious)", f"{chi_square_p(img):.3f}")
+        st.download_button("Download the image with hidden data", png_bytes(stego),
+                           "example_stego.png", "image/png")
+        st.caption("Upload it in the Analyze tab here, or in the other track's demo.")
+    st.caption("These photos are not from BOSSbase, so mistakes are expected and shown as they "
+               "are. The model was trained on full images (100 %): it often misses smaller messages. "
+               "Gravel already looks like noise, which makes it hard.")
 
 with hide:
     f = st.file_uploader("Cover image", type=["png", "pgm", "bmp", "tif", "tiff", "jpg", "jpeg"],
@@ -114,6 +153,8 @@ with hide:
                 c1, c2 = st.columns(2)
                 c1.image(img, caption="cover", clamp=True)
                 c2.image(out, caption="stego", clamp=True)
+                st.caption("Send the PNG as a file: messaging apps recompress images, which "
+                           "destroys the message.")
                 st.download_button("Download stego PNG", png_bytes(out), "stego.png", "image/png")
 
 with reveal:
@@ -143,13 +184,16 @@ with analyze:
         st.metric("Whole-image chi-square p", f"{chi_square_p(img):.3f}")
         xs, ps = cumulative_curve(img)
         st.line_chart({"chi-square p": ps}, x_label="fraction of pixels scanned ×20")
-        ckpt = os.environ.get("STEGO_RNN_CKPT", "")
-        if ckpt and Path(ckpt).exists():
-            if img.shape != (256, 256):
-                st.warning("The RNN was trained on 256×256 images; the score may be meaningless.")
-            scorer, ck = load_rnn(ckpt)
-            s = float(scorer([img])[0])
-            st.metric(f"{ck['kind'].upper()} logit (threshold {ck['threshold']:.3f})", f"{s:.3f}",
-                      "stego" if s >= ck["threshold"] else "cover")
+        st.caption("Chi-square expects random-looking bits. Plain text is not random, so typed "
+                   "messages can stay near 0 even in a full image.")
+        crop = model_view(img)
+        if crop is None:
+            st.warning("The GRU needs an image of at least 256×256 pixels.")
         else:
-            st.caption("Set STEGO_RNN_CKPT to a trained checkpoint to see the RNN score.")
+            if crop.shape != img.shape:
+                st.info("The GRU looks at the central 256×256 pixels, as in training.")
+            scorer, ck = load_rnn(str(CKPT))
+            score = float(scorer([crop])[0])
+            st.metric(f"{ck['kind'].upper()} says", verdict(score, ck["threshold"]))
+            st.caption(f"Score {score:+.2f}, threshold {ck['threshold']:+.2f}")
+            st.caption(model_note())

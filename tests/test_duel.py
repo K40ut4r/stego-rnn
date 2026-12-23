@@ -64,6 +64,7 @@ def _scores(folder, ids, stego):
     pd.DataFrame({"source_id": ids * 2, "label": [0] * len(ids) + [1] * len(ids),
                   "payload": [0.0] * len(ids) + [0.1] * len(ids),
                   "score": [0.0] * len(ids) + stego}).to_csv(folder / "test_scores_p010.csv", index=False)
+    (folder / "metrics.csv").write_text("model\n")  # written last by a finished run
     return folder
 
 

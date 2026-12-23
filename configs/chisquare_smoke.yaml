@@ -1,0 +1,6 @@
+name: chisquare_smoke
+splits_csv: data_smoke/splits.csv
+results_dir: results_smoke
+mode: whole
+payloads: [1.0]
+placements: [random]

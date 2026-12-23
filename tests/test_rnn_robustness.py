@@ -26,7 +26,9 @@ def test_mlp_ignores_order():
 def test_shuffle_keeps_block_contents():
     x = torch.arange(2 * 5 * 3, dtype=torch.float32).reshape(2, 5, 3)
     xs = maybe_shuffle(x, True, torch.Generator().manual_seed(1))
-    assert torch.equal(x.sort(dim=1).values, xs.sort(dim=1).values)
+    assert not torch.equal(x, xs)
+    for before, after in zip(x, xs):  # whole blocks move; their features stay together
+        assert sorted(map(tuple, before.tolist())) == sorted(map(tuple, after.tolist()))
 
 
 def test_lstm_learns_toy_task():

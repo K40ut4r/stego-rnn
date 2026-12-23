@@ -118,7 +118,8 @@ def main():
     a = ap.parse_args()
     cfg = load_config(a.config)
     if a.rnn:
-        run(cfg, rnn_scorer(a.rnn), "rnn")
+        # one checkpoint scores every payload; run.json records which one
+        run({**cfg, "checkpoint": a.rnn}, rnn_scorer(a.rnn), "rnn")
     else:
         run(cfg, chi_scorer(cfg.get("chi_mode", "whole")), "chisquare")
 

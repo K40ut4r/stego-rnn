@@ -2,7 +2,9 @@
 
 All three pool over the same 256 block steps: the RNNs average their outputs
 over time (not the last step); the MLP averages the block features first.
-If the MLP matches the RNN, the sequence order adds nothing.
+If the MLP matches the RNN, the sequence order adds nothing. The reverse does not hold: an
+RNN can win because it processes each block before averaging. Only the shuffled-block runs
+test order.
 """
 import torch.nn as nn
 

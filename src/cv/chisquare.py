@@ -29,7 +29,12 @@ def chi_square_stat(block):
 
 
 def chi_square_p(block):
-    """p-value; near 1 = suspicious. Returns 0.0 when there is too little data."""
+    """Suspicion score; near 1 = suspicious. Returns 0.0 when there is too little data.
+
+    This is the classic form, which uses only the even value of each pair. The statistic is
+    then about half of a full chi-square, so perfectly equalised pairs give values very close
+    to 1. Read it as a score: 0.99 does not mean "99 % sure that there is a message".
+    """
     stat, dof = chi_square_stat(block)
     if dof == 0:
         return 0.0
@@ -48,7 +53,8 @@ def block_heatmap(img, block=16):
 
 def cumulative_curve(img, steps=20):
     """Westfeld's sequential attack: p-value over growing prefixes of the
-    raster-ordered pixels. Stays near 1 then drops where a sequential message ends."""
+    raster-ordered pixels. It can fall some way after a sequential message ends, but clean
+    images can also start near 1, so do not read a message length from it."""
     flat = img.ravel()
     xs = np.linspace(flat.size / steps, flat.size, steps).astype(int)
     return xs / flat.size, np.array([chi_square_p(flat[:n]) for n in xs])
@@ -58,8 +64,8 @@ def image_score(img, mode="whole"):
     """Detector score for one image.
 
     whole:      p-value of the whole image.
-    block_mean: mean of the 16x16 block p-values (more local, works better on
-                small payloads where the whole-image histogram barely moves).
+    block_mean: mean of the 16x16 block p-values. More local, but in our BOSSbase
+                runs it was never clearly better than the whole image.
     """
     if mode == "block_mean":
         return float(block_heatmap(img).mean())

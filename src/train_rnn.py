@@ -22,7 +22,7 @@ from torch.utils.data import DataLoader, TensorDataset
 from src.cv.block_features import Normalizer, load_features
 from src.metrics import choose_threshold, detection_metrics
 from src.models.rnn import build_model, n_params
-from src.utils import copy_config, load_config, make_run_dir, seed_everything
+from src.utils import clear_outputs, copy_config, load_config, make_run_dir, seed_everything
 
 
 def select(df, split, payload, placement):
@@ -92,6 +92,7 @@ def run(cfg, seed, cfg_path, do_test=False):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     df, X = load_features(cfg["splits_csv"], cfg.get("features_cache"), cfg.get("block", 16))
     run_dir = make_run_dir(cfg["results_dir"], cfg["name"], cfg, seed, cfg["splits_csv"])
+    clear_outputs(run_dir)
     copy_config(cfg_path, run_dir)
     norm = Normalizer().fit(X[(df.split == "train").values])  # train only
     Xn = norm(X)

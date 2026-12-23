@@ -73,4 +73,26 @@ def test_feature_cache_roundtrip(tmp_path):
     X1 = extract(splits, cache)
     df, X2 = load_features(splits, cache)
     assert X2.shape == X1.shape and np.allclose(X1, X2)
-    assert np.load(cache, allow_pickle=False)["paths"].dtype.kind == "U"
+
+
+def test_chi_square_by_hand():
+    """Pairs (10, 0) and (10, 10): expected 5 and 10, so 25/5 + 0 = 5 with 1 degree of freedom."""
+    from scipy.stats import chi2
+    from src.cv.chisquare import chi_square_p, chi_square_stat
+    px = np.repeat([0, 2, 3], 10).astype(np.uint8)
+    assert chi_square_stat(px) == (5.0, 1)
+    assert np.isclose(chi_square_p(px), chi2.sf(5.0, 1))
+
+
+def test_feature_cache_notices_changes(tmp_path):
+    """Another embedding seed or block size must not return the old features."""
+    from src.build_dataset import build
+    from src.cv.block_features import load_features
+    cfg = {"out_dir": str(tmp_path), "seed": 0, "crop": 32, "payloads": [1.0],
+           "placements": ["random"], "splits": {"train": 0.5, "val": 0.25, "test": 0.25}}
+    build(cfg, synthetic=4)
+    splits, cache = tmp_path / "splits.csv", tmp_path / "f.npz"
+    X = load_features(splits, cache)[1]
+    assert load_features(splits, cache, block=8)[1].shape[1] == 4 * X.shape[1]
+    build({**cfg, "seed": 1}, synthetic=4)
+    assert not np.array_equal(load_features(splits, cache)[1], X)
