@@ -15,3 +15,5 @@ jobs:
           python -m src.build_dataset --config configs/smoke.yaml --synthetic 40
           python -m src.train_rnn --config configs/rnn_smoke.yaml --test
           python -m src.robustness --config configs/robustness_smoke.yaml
+          python -m src.adaptive --splits data_smoke/splits.csv --out-dir data_smoke
+          python -m src.duel --config configs/duel_smoke.yaml

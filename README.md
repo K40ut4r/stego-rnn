@@ -13,6 +13,7 @@ classical residual detector, CNN A0-A2, localization) lives in Aya's repository.
 |---|---|
 | Q1. Detection at 100 / 50 / 10 % payload | `src/cv/chisquare.py`, `src/train_rnn.py` |
 | Q3. Does block order matter to an LSTM/GRU? | ordered vs `shuffle_order: true` vs MLP control |
+| **The duel:** can a hider use what the detector looks for? | `src/adaptive.py`, `src/duel.py`, [PREDICTIONS.md](PREDICTIONS.md) |
 | Q4. Do deep models beat classical steganalysis? | chi-square vs LSTM/GRU on the same splits |
 | Q5. Noise, blur, resize, JPEG | `src/robustness.py` (detection AUC and decoding success, separately) |
 
@@ -42,6 +43,10 @@ python -m src.cv.block_features --splits data/splits.csv --out data/features.npz
 python -m src.train_rnn --config configs/rnn_lstm.yaml --test        # rnn_gru, rnn_mlp
 python -m src.train_rnn --config configs/rnn_lstm_shuffled.yaml --test
 python -m src.train_rnn --config configs/rnn_lstm_sequential.yaml --test
+python -m src.train_rnn --config configs/rnn_lstm_sequential_shuffled.yaml --test
+python -m src.analysis compare --a results/rnn_lstm_sequential_s0 --b results/rnn_lstm_sequential_shuffled_s0
+python -m src.adaptive                                              # texture-adaptive twins
+python -m src.duel --config configs/duel.yaml
 python -m src.robustness --config configs/robustness.yaml
 python -m src.robustness --config configs/robustness.yaml --rnn results/rnn_lstm_s0/model_p100.pt
 python -m src.analysis figures --splits data/splits.csv
@@ -59,6 +64,8 @@ src/
   build_dataset.py  shared: crop, PNG, split by source, stego at 10/50/100 %     [Kaoutar]
   metrics.py        shared: AUC, TPR@5%FPR, threshold on val; pixel F1/MCC/IoU   [Kaoutar]
   utils.py          shared: config, seeds, run folders
+  adaptive.py       shared: texture-adaptive placement (extension, same bit format)
+  duel.py           chi-square hunter against adaptive hiding
   cv/chisquare.py   pairs-of-values chi-square, block heatmap, Westfeld cumulative curve
   cv/block_features.py  9 features per 16x16 block -> (256, 9) sequence; train-only normaliser
   models/rnn.py     bidirectional LSTM / GRU (mean over 256 steps), MeanMLP control
@@ -78,8 +85,8 @@ variance · entropy · chi-square statistic / dof · mean |KV residual| · KV re
 * The RNNs average outputs over all 256 steps; the MLP averages the features over the same
   steps. If the MLP matches the RNN, sequence modelling adds nothing.
 * Shuffled order re-permutes the blocks of every sequence at every pass (train, val, test).
-* Sequential placement is reported separately: there the RNN can simply find where the
-  message stops, which says little about random placement.
+* Sequential placement is reported separately. A high AUC there does not prove that the RNN
+  uses block order, so the same task is repeated with shuffled blocks (`PREDICTIONS.md`, P6, P7).
 * Robustness: transformations hit cover and stego alike, no retraining; detection AUC and
   decoding success are separate columns.
 

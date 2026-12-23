@@ -3,12 +3,14 @@
     python -m src.analysis figures --splits data/splits.csv --out results/figures
     python -m src.analysis table   --runs results/*_s* --out results/main_table.csv
     python -m src.analysis order   --runs results/rnn_lstm_s[0-9]* results/rnn_lstm_shuffled_s* results/rnn_mlp_s*
+    python -m src.analysis compare --a results/rnn_lstm_sequential_s0 --b results/rnn_lstm_sequential_shuffled_s0
     python -m src.analysis robust  --csv results/robustness_chisquare_s0/robustness.csv
 
 figures: pair histogram, chi-square heatmaps (sequential vs random, all payloads),
          Westfeld cumulative curve, block-feature distributions cover vs stego.
 """
 import argparse
+import json
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +18,7 @@ import pandas as pd
 
 from src.cv.block_features import FEATURES, block_features
 from src.cv.chisquare import cumulative_curve, heatmap_figure, pair_histogram_figure
+from src.metrics import compare_auc
 from src.utils import load_gray
 
 
@@ -98,7 +101,31 @@ def order(runs):
     """Ordered vs shuffled vs MLP: does block order matter? (Q3)"""
     m = _collect(runs)
     col = "test_auc" if "test_auc" in m else "val_auc"
-    print(m.groupby(["model", "payload"])[col].agg(["mean", "std"]).unstack("payload"))
+    keys = ["model", "placement", "payload"] if "placement" in m else ["model", "payload"]
+    print(m.groupby(keys, dropna=False)[col].agg(["mean", "std"]).unstack("payload"))
+
+
+def compare(a, b, out=None):
+    """AUC of run b minus run a at each payload, on the same test images."""
+    rows = []
+    for fa in sorted(Path(a).glob("test_scores_p*.csv")):
+        A, B = pd.read_csv(fa), pd.read_csv(Path(b) / fa.name)
+        pick = [d[d.label == lab].sort_values("source_id") for d in (A, B) for lab in (0, 1)]
+        if not all(list(d.source_id) == list(pick[0].source_id) for d in pick):
+            raise SystemExit(f"{fa.name}: the two runs do not use the same test images")
+        rows.append({"payload": pick[1].payload.iloc[0], **compare_auc(*(d.score for d in pick))})
+    if not rows:
+        raise SystemExit(f"no test_scores_p*.csv in {a}")
+    res = pd.DataFrame(rows).sort_values("payload", ascending=False)
+    if out:
+        res.to_csv(out, index=False)
+    print(f"a = {Path(a).name}, b = {Path(b).name}, diff = b - a")
+    meta = [Path(r) / "run.json" for r in (a, b)]
+    if all(f.exists() for f in meta):  # a QUICK run against a full run is not a fair comparison
+        ca, cb = (json.loads(f.read_text(encoding="utf-8"))["config"] for f in meta)
+        print("settings that differ:", ", ".join(k for k in sorted({*ca, *cb}) if ca.get(k) != cb.get(k)))
+    print(res.round(4).to_string(index=False))
+    return res
 
 
 def robust(csv):
@@ -118,11 +145,16 @@ def main():
     t.add_argument("--out", default="results/main_table.csv")
     o = sub.add_parser("order")
     o.add_argument("--runs", nargs="+", required=True)
+    c = sub.add_parser("compare")
+    c.add_argument("--a", required=True)
+    c.add_argument("--b", required=True)
+    c.add_argument("--out", default=None)
     rb = sub.add_parser("robust")
     rb.add_argument("--csv", required=True)
     a = ap.parse_args()
     {"figures": lambda: figures(a.splits, a.out, a.example),
      "table": lambda: table(a.runs, a.out),
+     "compare": lambda: compare(a.a, a.b, a.out),
      "order": lambda: order(a.runs),
      "robust": lambda: robust(a.csv)}[a.cmd]()
 
