@@ -18,6 +18,8 @@ giving a sequence of 256 steps with these features per block:
     python -m src.cv.block_features --splits data/splits.csv --out data/features.npz
 """
 import argparse
+import os
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -63,15 +65,22 @@ def block_features(img, block=16):
     return out
 
 
+FEATURE_VERSION = 1  # raise it when block_features changes, so that old caches are rebuilt
+
+
 def _cache_key(splits, block):
-    """splits.csv holds every path and embedding seed, so its hash changes with the dataset."""
-    return f"{file_sha(splits)}-{block}"
+    """splits.csv holds every path and embedding seed, but not the crop size, so the first
+    image is part of the key too."""
+    first = pd.read_csv(splits, nrows=1).path.iloc[0]
+    return f"{file_sha(splits)}-{file_sha(first)}-{block}-v{FEATURE_VERSION}"
 
 
 def extract(splits, out, block=16):
     df = pd.read_csv(splits)
     feats = np.stack([block_features(load_gray(p), block) for p in df.path])
-    np.savez_compressed(out, X=feats, key=_cache_key(splits, block))
+    part = Path(str(out) + ".part.npz")  # a disconnect must not leave half a file
+    np.savez_compressed(part, X=feats, key=_cache_key(splits, block))
+    os.replace(part, out)
     return feats
 
 
@@ -79,9 +88,12 @@ def load_features(splits, cache=None, block=16):
     """Features aligned with the rows of splits.csv; cached in an .npz."""
     df = pd.read_csv(splits)
     if cache and Path(cache).exists():
-        z = np.load(cache, allow_pickle=False)
-        if "key" in z and str(z["key"]) == _cache_key(splits, block):
-            return df, z["X"]
+        try:
+            with np.load(cache, allow_pickle=False) as z:
+                if "key" in z and str(z["key"]) == _cache_key(splits, block):
+                    return df, z["X"]
+        except (OSError, ValueError, zipfile.BadZipFile):
+            print(f"{cache}: damaged cache, computing the features again")
     if cache:
         return df, extract(splits, cache, block)
     return df, np.stack([block_features(load_gray(p), block) for p in df.path])

@@ -14,6 +14,7 @@ jobs:
         run: |
           python -m src.build_dataset --config configs/smoke.yaml --synthetic 40
           python -m src.cv.chisquare --config configs/chisquare_smoke.yaml
+          python -m src.cv.sample_pairs --config configs/sample_pairs_smoke.yaml
           python -m src.train_rnn --config configs/rnn_smoke.yaml --test
           python -m src.robustness --config configs/robustness_smoke.yaml
           python -m src.robustness --config configs/robustness_smoke.yaml --rnn results_smoke/rnn_smoke_s0/model_p100.pt

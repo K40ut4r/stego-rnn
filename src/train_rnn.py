@@ -8,8 +8,8 @@
 
 Same curriculum, early stopping and frozen-threshold rules as the CNN track.
 Feature normalisation is fitted on train only. With ``shuffle_order: true``
-the block order of every sequence is re-permuted at every step (train, val
-and test), so the model cannot use position or order.
+every sequence gets its own random block order (new ones at each training epoch,
+fixed ones in val and test), so the model cannot use position or order.
 """
 import argparse
 import time
@@ -22,7 +22,8 @@ from torch.utils.data import DataLoader, TensorDataset
 from src.cv.block_features import Normalizer, load_features
 from src.metrics import choose_threshold, detection_metrics
 from src.models.rnn import build_model, n_params
-from src.utils import clear_outputs, copy_config, load_config, make_run_dir, seed_everything
+from src.utils import (clear_outputs, copy_config, finished_run, load_config, make_run_dir,
+                       seed_everything)
 
 
 def select(df, split, payload, placement):
@@ -87,7 +88,11 @@ def train_stage(model, Xtr, ytr, Xva, yva, cfg, device, seed, log):
     return best
 
 
-def run(cfg, seed, cfg_path, do_test=False):
+def run(cfg, seed, cfg_path, do_test=False, force=False):
+    done = None if force else finished_run(cfg["results_dir"], cfg["name"], cfg, seed,
+                                           cfg["splits_csv"], do_test)
+    if done is not None:
+        return done
     seed_everything(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     df, X = load_features(cfg["splits_csv"], cfg.get("features_cache"), cfg.get("block", 16))
@@ -115,7 +120,7 @@ def run(cfg, seed, cfg_path, do_test=False):
         tag = f"p{int(p * 100):03d}"
         torch.save({"kind": cfg["kind"], "state": model.state_dict(), "threshold": thr,
                     "norm_mean": norm.mean, "norm_std": norm.std, "n_features": X.shape[-1],
-                    "model_kw": cfg.get("model_kw", {})}, run_dir / f"model_{tag}.pt")
+                    "model_kw": cfg.get("model_kw", {}), "shuffle_order": shuffle}, run_dir / f"model_{tag}.pt")
         row = {"model": cfg["kind"] + ("_shuffled" if shuffle else ""), "placement": placement,
                "seed": seed, "payload": p, "val_auc": best, "threshold": thr,
                "params": n_params(model)}
@@ -142,10 +147,11 @@ def main():
     ap.add_argument("--config", required=True)
     ap.add_argument("--seeds", type=int, nargs="+")
     ap.add_argument("--test", action="store_true")
+    ap.add_argument("--force", action="store_true", help="train again even if this run is finished")
     a = ap.parse_args()
     cfg = load_config(a.config)
     for s in a.seeds or cfg.get("seeds", [0]):
-        run(cfg, s, a.config, a.test)
+        run(cfg, s, a.config, a.test, a.force)
 
 
 if __name__ == "__main__":

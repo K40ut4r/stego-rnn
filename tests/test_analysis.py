@@ -54,3 +54,18 @@ def test_shuffle_control_differs_only_in_block_order(tmp_path, monkeypatch, caps
     res = compare(tmp_path / f"{names[0]}_s0", tmp_path / f"{names[1]}_s0")
     assert list(res.payload) == [0.1]
     assert "settings that differ: name, shuffle_order" in capsys.readouterr().out
+
+
+def test_statistical_figures(tmp_path, monkeypatch):
+    from src.cv import stat_figures
+    build({"out_dir": str(tmp_path), "seed": 0, "crop": 64, "payloads": [1.0],
+           "placements": ["random"], "splits": {"train": 0.2, "val": 0.2, "test": 0.6}}, synthetic=10)
+    for name in ("chi", "rnn"):
+        pd.DataFrame({"payload": 1.0, "transform": ["none", "jpeg95"], "auc": [0.9, 0.6]}).to_csv(
+            tmp_path / f"{name}.csv", index=False)
+    monkeypatch.setattr("sys.argv", ["x", "--splits", str(tmp_path / "splits.csv"), "--out",
+                                     str(tmp_path / "f"), "--chisquare", str(tmp_path / "chi.csv"),
+                                     "--rnn", str(tmp_path / "rnn.csv")])
+    stat_figures.main()
+    assert {p.name for p in (tmp_path / "f").iterdir()} == {
+        "usage_estimates.png", "clean_false_positives.png", "robustness.png"}

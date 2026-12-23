@@ -19,14 +19,7 @@ import pandas as pd
 from src.cv.block_features import FEATURES, block_features
 from src.cv.chisquare import cumulative_curve, heatmap_figure, pair_histogram_figure
 from src.metrics import compare_auc
-from src.utils import finished_runs, load_gray
-
-
-def _plt():
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    return plt
+from src.utils import finished_runs, load_gray, pyplot
 
 
 def figures(splits, out, example=None):
@@ -43,7 +36,7 @@ def figures(splits, out, example=None):
                                    for _, r in st.iterrows()]
     heatmap_figure(panels, out / f"chi_heatmaps_{sid}.png")
 
-    plt = _plt()
+    plt = pyplot()
     fig, ax = plt.subplots(figsize=(5, 3.4))
     for img, lab in panels:
         x, p = cumulative_curve(img)
@@ -116,16 +109,20 @@ def compare(a, b, out=None):
     if not rows:
         raise SystemExit(f"no test_scores_p*.csv in {a}")
     res = pd.DataFrame(rows).sort_values("payload", ascending=False)
-    if out:
-        res.to_csv(out, index=False)
     print(f"a = {Path(a).name}, b = {Path(b).name}, diff = b - a")
     meta = [Path(r) / "run.json" for r in (a, b)]
     if all(f.exists() for f in meta):  # a QUICK run against a full run is not a fair comparison
-        ca, cb = (json.loads(f.read_text(encoding="utf-8"))["config"] for f in meta)
+        ma, mb = (json.loads(f.read_text(encoding="utf-8")) for f in meta)
+        for k, what in (("splits_sha", "data splits"), ("seed", "seeds")):
+            if ma.get(k) != mb.get(k):
+                raise SystemExit(f"not a fair comparison: different {what}")
+        ca, cb = ma["config"], mb["config"]
         budget = [k for k in ("curriculum", "epochs", "patience") if ca.get(k) != cb.get(k)]
         if budget:
             raise SystemExit(f"not a fair comparison (QUICK against full?): {', '.join(budget)} differ")
         print("settings that differ:", ", ".join(k for k in sorted({*ca, *cb}) if ca.get(k) != cb.get(k)))
+    if out:
+        res.to_csv(out, index=False)
     print(res.round(4).to_string(index=False))
     return res
 

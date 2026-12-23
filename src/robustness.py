@@ -75,6 +75,9 @@ def rnn_scorer(ckpt_path):
     def score(imgs):
         X = np.stack([block_features(im) for im in imgs])
         X = ((X - ck["norm_mean"]) / ck["norm_std"]).astype(np.float32)
+        if ck.get("shuffle_order"):  # score a shuffled model the way it was trained
+            rng = np.random.default_rng(0)
+            X = np.stack([x[rng.permutation(len(x))] for x in X])
         with torch.no_grad():
             return model(torch.from_numpy(X)).numpy()
     return score

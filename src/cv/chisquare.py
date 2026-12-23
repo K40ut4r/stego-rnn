@@ -1,4 +1,4 @@
-"""Chi-square attack (Westfeld & Pfitzmann 1999) and block heatmaps.
+"""Chi-square attack (Westfeld & Pfitzmann 1999) and block heatmaps. Owner: Kaoutar (shared).
 
 LSB replacement equalises the counts of each pair of values (2k, 2k+1).
 The test compares the even counts with the pair average; a p-value near 1
@@ -13,7 +13,7 @@ import pandas as pd
 from scipy.stats import chi2
 
 from src.metrics import choose_threshold, detection_metrics
-from src.utils import load_config, load_gray, make_run_dir
+from src.utils import load_config, load_gray, make_run_dir, pyplot
 
 
 def chi_square_stat(block):
@@ -74,9 +74,7 @@ def image_score(img, mode="whole"):
 
 def pair_histogram_figure(cover, stego, path, lo=100, hi=140):
     """Histogram of cover vs stego over a value range, showing pair equalisation."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = pyplot()
     hc = np.bincount(cover.ravel(), minlength=256)[lo:hi]
     hs = np.bincount(stego.ravel(), minlength=256)[lo:hi]
     x = np.arange(lo, hi)
@@ -92,13 +90,16 @@ def pair_histogram_figure(cover, stego, path, lo=100, hi=140):
 
 
 def heatmap_figure(imgs_titles, path, block=16):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    fig, axes = plt.subplots(1, len(imgs_titles), figsize=(3.3 * len(imgs_titles), 3.3))
-    axes = np.atleast_1d(axes)
+    plt = pyplot()
+    rows = 2 if len(imgs_titles) == 7 else 1  # clean photo, then random above sequential
+    cols = 4 if rows == 2 else len(imgs_titles)
+    fig, axes = plt.subplots(rows, cols, figsize=(2.6 * cols, 2.8 * rows), squeeze=False)
+    axes = axes.ravel()
+    if rows == 2:
+        axes[4].axis("off")
+        axes = np.delete(axes, 4)
     for ax, (img, title) in zip(axes, imgs_titles):
-        im = ax.imshow(block_heatmap(img, block), vmin=0, vmax=1, cmap="magma")
+        im = ax.imshow(block_heatmap(img, block), vmin=0, vmax=1, cmap="Blues")
         ax.set_title(title)
         ax.axis("off")
     fig.colorbar(im, ax=list(axes), fraction=0.025, label="chi-square p")
