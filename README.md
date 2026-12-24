@@ -6,7 +6,7 @@ chi-square attack, block heatmaps), block features, LSTM / GRU detectors with an
 control, the block-order experiment, and the robustness study. The CNN track (residuals,
 classical residual detector, CNN A0-A2, localization) lives in Aya's repository.
 
-**Live demos:** [RNN track](https://appapppy-fzye79rncrk8qugws945nx.streamlit.app) · [CNN track](https://stego-cnn.streamlit.app)  
+**Live demos:** [RNN track](https://stego-rnn.streamlit.app) · [CNN track](https://stego-cnn.streamlit.app)  
 **Train on Colab:** [notebooks/train_colab.ipynb](https://colab.research.google.com/github/K40ut4r/stego-rnn/blob/main/notebooks/train_colab.ipynb)
 
 | Research question | Answered here by |
@@ -181,7 +181,7 @@ knowing the map recovers most of the loss. Best against best, texture is still a
 -0.044 [-0.069, -0.018].
 
 ## Deploying the demo
-Live at https://appapppy-fzye79rncrk8qugws945nx.streamlit.app (French first, `?lang=en` for English). Streamlit Community Cloud (free): new app → this repository → `app/streamlit_app.py`.
+Live at https://stego-rnn.streamlit.app (French first, `?lang=en` for English). Streamlit Community Cloud (free): new app → this repository → `app/streamlit_app.py`.
 The score comes from `models/rnn.pt`, a **preliminary** GRU described in `models/card.json`; set
 `STEGO_RNN_CKPT` to try another checkpoint. The three photos in `app/examples/` are CC0 crops from
 scikit-image, not BOSSbase images.
